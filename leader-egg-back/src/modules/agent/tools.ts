@@ -547,7 +547,11 @@ const prepareOrderTool: AgentTool = {
   parameters: {
     type: 'object',
     properties: {
-      customerId: { type: 'string', description: 'Identificador del cliente' },
+      customerId: {
+        type: 'string',
+        description:
+          'Identificador del cliente. Si el usuario dio un nombre, primero llamá find_customers y usá el id encontrado; no le pidas el ID.'
+      },
       items: {
         type: 'array',
         minItems: 1,
