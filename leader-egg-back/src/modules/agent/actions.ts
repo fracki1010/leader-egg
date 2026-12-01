@@ -116,13 +116,18 @@ const objectIdSchema = z
 // ─── Prepare argument schemas ───────────────────────────────────────────────
 
 export const prepareOrderArgsSchema = z.object({
-  customerId: objectIdSchema,
+  customerId: z
+    .string({ error: 'Falta el cliente: ¿para quién es el pedido?' })
+    .trim()
+    .min(1, 'Falta el cliente: ¿para quién es el pedido?')
+    .refine((value) => Types.ObjectId.isValid(value), 'No reconozco ese cliente; buscalo por nombre primero'),
   items: z
     .array(
       z.object({
         productId: objectIdSchema,
         quantity: z.coerce.number().int().positive('La cantidad debe ser mayor a 0'),
-        unit: z.enum(PRODUCT_UNIT_ENUM).optional()
+        // No default: "maple" guessed for a "castaño" would deduct the wrong amount of stock.
+        unit: z.enum(PRODUCT_UNIT_ENUM, { error: 'Falta la unidad: maple, medio cajón o cajón' })
       })
     )
     .min(1, 'Se requiere al menos un ítem')
@@ -142,7 +147,7 @@ export type PrepareOrderArgs = z.infer<typeof prepareOrderArgsSchema>;
 export const preparePaymentArgsSchema = z.object({
   orderNumber: z.string().trim().min(1).max(60),
   amount: z.coerce.number().positive('El monto debe ser mayor a 0'),
-  method: z.enum(['cash', 'transfer', 'check']).optional(),
+  method: z.enum(['cash', 'transfer', 'check'], { error: 'Falta el medio de pago: efectivo, transferencia o cheque' }),
   account: z.enum(['cash', 'mp', 'bank']).optional(),
   reference: z.string().trim().max(100).optional()
 });
@@ -372,7 +377,7 @@ export const prepareOrderAction = async (
       throw new AppError('No se encontró uno de los productos indicados', 404);
     }
 
-    const unit = item.unit ?? 'maple';
+    const unit = item.unit;
     const priceEntry = await getActivePrice(item.productId, unit);
     const promo = await resolveBestPromo(item.productId, unit, item.quantity);
     const subtotal = promo
@@ -380,7 +385,10 @@ export const prepareOrderAction = async (
       : round2(priceEntry.price * item.quantity);
 
     estimatedTotal += subtotal;
-    descriptions.push(`${item.quantity} ${unitLabel(item.quantity, unit)} ${displayName(product)}`);
+    const priceSource = promo ? 'con promoción' : 'precio de lista';
+    descriptions.push(
+      `${item.quantity} ${unitLabel(item.quantity, unit)} ${displayName(product)} (${priceSource})`
+    );
   }
 
   estimatedTotal = round2(estimatedTotal);
@@ -391,7 +399,7 @@ export const prepareOrderAction = async (
     items: args.items.map((item) => ({
       productId: item.productId,
       quantity: item.quantity,
-      unit: item.unit ?? 'maple'
+      unit: item.unit
     })),
     ...(args.paymentPreference ? { paymentPreference: args.paymentPreference } : {}),
     ...(args.deliveryDate ? { deliveryDate: args.deliveryDate } : {}),
@@ -426,7 +434,7 @@ export const preparePaymentAction = async (
     throw new AppError('No se puede registrar un pago en un pedido cancelado', 409);
   }
 
-  const method = args.method ?? 'cash';
+  const method = args.method;
   const remaining = round2(order.balance - args.amount);
   const warning =
     args.amount > order.balance ? ' El monto supera el saldo; la confirmación puede rechazarse.' : '';

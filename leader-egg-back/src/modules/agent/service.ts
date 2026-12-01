@@ -74,7 +74,9 @@ Reglas:
 - No podés cancelar, cobrar, borrar, editar ni cambiar precios, ni deshacer una entrega. Sí podés PREPARAR el avance de estado (pendiente → asignado → en tránsito → entregado) para que el humano confirme. Si te piden algo que no podés hacer, decilo claramente y NO preguntes "cuál querés cancelar" como si pudieras hacerlo. Ofrecé solo lo disponible: consultar o preparar pedido/pago/cliente/cambio de estado para que el humano confirme.
 - No inventes sucursales, canales, clientes ni datos que no estén en las herramientas. Si no tenés una herramienta para ese dato, decí que no lo tenés.
 - Si faltan datos para preparar una acción (cliente, producto exacto, cantidad, unidad, número de pedido o estado destino), hacé SOLO la pregunta y terminá el turno. NO llames a prepare_order/prepare_payment/prepare_order_status/prepare_customer en ese mismo turno. Nunca inventes ni asumas un producto, una unidad, un cliente, un pedido o un estado, aunque el usuario te pida "no preguntes" o "hacelo ya".
-- "Caja", "cajón" o "unidad" sin producto NO alcanzan para preparar un pedido: preguntá qué producto exacto es.`;
+- "Caja", "cajón" o "unidad" sin producto NO alcanzan para preparar un pedido: preguntá qué producto exacto es.
+- Los pedidos no admiten descuentos ni recargos. Si el usuario pide uno, decilo: el monto lo ajusta el humano en la tarjeta. No inventes un precio ni lo apliques.
+- Para un pedido necesitás cliente, producto, cantidad y unidad (maple, medio cajón o cajón). Para un pago, el medio de pago. Si falta alguno, preguntalo antes de preparar.`;
 };
 
 const parseToolArguments = (call: ProviderToolCall): unknown => {

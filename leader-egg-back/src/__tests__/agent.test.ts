@@ -606,6 +606,81 @@ describe('AI assistant (read-only)', () => {
 
     // ── change_order_status (prepare → confirm) ──────────────────────────────
 
+    it('prepare_order shows the list price source on the card', async () => {
+      const customer = await createTestCustomer();
+      const ids = await getProductIds();
+
+      const { action } = await prepareOrderViaChat(String(customer._id), ids['castaño-grande']!, 2);
+
+      expect(action.preview).toContain('precio de lista');
+    });
+
+    it('prepare_order without a unit is refused: nothing is stored and the model is told what is missing', async () => {
+      const customer = await createTestCustomer();
+      const ids = await getProductIds();
+      providerMock.callProvider
+        .mockResolvedValueOnce(
+          assistant(null, [
+            toolCall('call_no_unit', 'prepare_order', {
+              customerId: String(customer._id),
+              items: [{ productId: ids['castaño-grande']!, quantity: 1 }]
+            })
+          ])
+        )
+        .mockResolvedValueOnce(assistant('¿En qué unidad lo querés?'));
+
+      const res = await request
+        .post('/api/v1/agent/chat')
+        .set('Authorization', bearer(adminToken))
+        .send({ message: 'Venta de 1 castaño' });
+
+      expect(res.status).toBe(200);
+      expect(await AgentPendingAction.countDocuments({})).toBe(0);
+      const secondRound = providerMock.callProvider.mock.calls[1]?.[0] as ProviderMessage[];
+      expect(secondRound.find((message) => message.role === 'tool')?.content).toContain('Falta la unidad');
+    });
+
+    it('prepare_order without a customer is refused and asks who the order is for', async () => {
+      const ids = await getProductIds();
+      providerMock.callProvider
+        .mockResolvedValueOnce(
+          assistant(null, [
+            toolCall('call_no_customer', 'prepare_order', {
+              items: [{ productId: ids['castaño-grande']!, quantity: 1, unit: 'cajon' }]
+            })
+          ])
+        )
+        .mockResolvedValueOnce(assistant('¿Para quién es el pedido?'));
+
+      await request
+        .post('/api/v1/agent/chat')
+        .set('Authorization', bearer(adminToken))
+        .send({ message: 'Venta de 1 cajón de castaño' });
+
+      expect(await AgentPendingAction.countDocuments({})).toBe(0);
+      const secondRound = providerMock.callProvider.mock.calls[1]?.[0] as ProviderMessage[];
+      expect(secondRound.find((message) => message.role === 'tool')?.content).toContain('Falta el cliente');
+    });
+
+    it('prepare_payment without a method is refused: nothing is stored', async () => {
+      providerMock.callProvider
+        .mockResolvedValueOnce(
+          assistant(null, [
+            toolCall('call_no_method', 'prepare_payment', { orderNumber: 'ORD-00001', amount: 500 })
+          ])
+        )
+        .mockResolvedValueOnce(assistant('¿Con qué medio de pago?'));
+
+      await request
+        .post('/api/v1/agent/chat')
+        .set('Authorization', bearer(adminToken))
+        .send({ message: 'Cobrá 500' });
+
+      expect(await AgentPendingAction.countDocuments({ type: 'register_payment' })).toBe(0);
+      const secondRound = providerMock.callProvider.mock.calls[1]?.[0] as ProviderMessage[];
+      expect(secondRound.find((message) => message.role === 'tool')?.content).toContain('Falta el medio de pago');
+    });
+
     it('prepare_order_status stores a pending action without changing the order', async () => {
       const order = await createOrderForStatus(2);
 

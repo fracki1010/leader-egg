@@ -561,10 +561,10 @@ const prepareOrderTool: AgentTool = {
             unit: {
               type: 'string',
               enum: ['maple', 'medio_cajon', 'cajon'],
-              description: 'Unidad (por defecto maple)'
+              description: 'Unidad obligatoria. Si el usuario no la dijo, preguntala; no la asumas'
             }
           },
-          required: ['productId', 'quantity'],
+          required: ['productId', 'quantity', 'unit'],
           additionalProperties: false
         }
       },
@@ -604,7 +604,7 @@ const preparePaymentTool: AgentTool = {
       method: {
         type: 'string',
         enum: ['cash', 'transfer', 'check'],
-        description: 'Medio de pago (por defecto cash)'
+        description: 'Medio de pago obligatorio. Si el usuario no lo dijo, preguntalo; no lo asumas'
       },
       account: {
         type: 'string',
@@ -613,7 +613,7 @@ const preparePaymentTool: AgentTool = {
       },
       reference: { type: 'string', description: 'Referencia del pago (opcional)' }
     },
-    required: ['orderNumber', 'amount'],
+    required: ['orderNumber', 'amount', 'method'],
     additionalProperties: false
   },
   schema: preparePaymentArgsSchema,
