@@ -646,7 +646,6 @@ describe('AI assistant (read-only)', () => {
         .mockResolvedValueOnce(
           assistant(null, [
             toolCall('call_no_customer', 'prepare_order', {
-              customerId: '',
               items: [{ productId: ids['castaño-grande']!, quantity: 1, unit: 'cajon' }]
             })
           ])

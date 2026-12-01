@@ -117,7 +117,7 @@ const objectIdSchema = z
 
 export const prepareOrderArgsSchema = z.object({
   customerId: z
-    .string()
+    .string({ error: 'Falta el cliente: ¿para quién es el pedido?' })
     .trim()
     .min(1, 'Falta el cliente: ¿para quién es el pedido?')
     .refine((value) => Types.ObjectId.isValid(value), 'No reconozco ese cliente; buscalo por nombre primero'),
