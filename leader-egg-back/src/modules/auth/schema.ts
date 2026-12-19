@@ -39,6 +39,19 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8, 'Password must be at least 8 characters')
 });
 
+/** Body for POST /v1/auth/forgot-password. */
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().min(1).email('Invalid email address')
+});
+
+/** Body for POST /v1/auth/reset-password — same password rule as change-password. */
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, 'Token is required'),
+  newPassword: changePasswordSchema.shape.newPassword
+});
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;

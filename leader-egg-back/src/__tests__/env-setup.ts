@@ -12,3 +12,8 @@ process.env.LOGIN_RATE_LIMIT_WINDOW_MS = '60000';
 process.env.LOGIN_RATE_LIMIT_MAX = '5';
 process.env.PLATFORM_LOGIN_RATE_LIMIT_WINDOW_MS = '60000';
 process.env.PLATFORM_LOGIN_RATE_LIMIT_MAX = '3';
+
+// Recovery requests: small budget per IP + email, and a known frontend URL for links.
+process.env.RECOVERY_RATE_LIMIT_WINDOW_MS = '60000';
+process.env.RECOVERY_RATE_LIMIT_MAX = '3';
+process.env.PUBLIC_APP_URL = 'https://app.test';

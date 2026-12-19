@@ -85,6 +85,32 @@ export const platformAdminSchema = new Schema<IPlatformAdmin>(
   { timestamps: true }
 );
 
+// ── Password reset tokens ────────────────────────────────────────────────────
+
+export interface IPasswordResetToken extends Document {
+  /** SHA-256 of the plaintext token. The plaintext only ever travels by email. */
+  tokenHash: string;
+  tenantId: Types.ObjectId;
+  userId: Types.ObjectId;
+  expiresAt: Date;
+  usedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const passwordResetTokenSchema = new Schema<IPasswordResetToken>(
+  {
+    tokenHash: { type: String, required: true, unique: true },
+    tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant', required: true },
+    userId: { type: Schema.Types.ObjectId, required: true, index: true },
+    expiresAt: { type: Date, required: true },
+    usedAt: { type: Date, default: null }
+  },
+  { timestamps: true }
+);
+// TTL: Mongo removes the record once `expiresAt` has passed.
+passwordResetTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 // ── WhatsApp instance routing ────────────────────────────────────────────────
 
 export const WHATSAPP_INSTANCE_STATES = [
@@ -162,5 +188,10 @@ export const EmailIndex = createResolvedModel<IEmailIndex>(
 export const PlatformAdmin = createResolvedModel<IPlatformAdmin>(
   'PlatformAdmin',
   platformAdminSchema,
+  getMasterConnection
+);
+export const PasswordResetToken = createResolvedModel<IPasswordResetToken>(
+  'PasswordResetToken',
+  passwordResetTokenSchema,
   getMasterConnection
 );

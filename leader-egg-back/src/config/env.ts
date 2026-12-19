@@ -64,6 +64,16 @@ const envSchema = z.object({
   // Shared secret checked (constant time) on every webhook delivery.
   WEBHOOK_SECRET: optionalString,
   WHATSAPP_WEBHOOK_BASE_URL: z.preprocess(emptyToUndefined, z.string().trim().url().optional()),
+  // Password recovery email (Resend). Optional: without a key the recovery
+  // request still answers the same way, but no mail is sent.
+  RESEND_API_KEY: optionalString,
+  MAIL_FROM: optionalString,
+  // Public frontend base URL used to build the reset link. Falls back to
+  // CORS_ORIGIN when that is a concrete origin.
+  PUBLIC_APP_URL: z.preprocess(emptyToUndefined, z.string().trim().url().optional()),
+  // Recovery request limiter (separate from the login limiter): 5 / hour.
+  RECOVERY_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60 * 60 * 1000),
+  RECOVERY_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   // Groq serves media only (transcription and vision). Separate from AGENT_API_KEY.
   GROQ_API_KEY: optionalString,
   GROQ_BASE_URL: z.string().trim().min(1).url().default('https://api.groq.com/openai/v1'),
@@ -123,6 +133,11 @@ const result = envSchema.safeParse({
   EVOLUTION_API_KEY: process.env.EVOLUTION_API_KEY,
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET,
   WHATSAPP_WEBHOOK_BASE_URL: process.env.WHATSAPP_WEBHOOK_BASE_URL,
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
+  MAIL_FROM: process.env.MAIL_FROM,
+  PUBLIC_APP_URL: process.env.PUBLIC_APP_URL,
+  RECOVERY_RATE_LIMIT_WINDOW_MS: process.env.RECOVERY_RATE_LIMIT_WINDOW_MS,
+  RECOVERY_RATE_LIMIT_MAX: process.env.RECOVERY_RATE_LIMIT_MAX,
   GROQ_API_KEY: process.env.GROQ_API_KEY,
   GROQ_BASE_URL: process.env.GROQ_BASE_URL,
   GROQ_TRANSCRIPTION_MODEL: process.env.GROQ_TRANSCRIPTION_MODEL,

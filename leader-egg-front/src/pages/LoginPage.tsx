@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore.ts';
 import { MuiButton, MuiTextField, MuiCard } from '../components/ui/index.ts';
 import { IconEgg, IconWarning } from '../components/ui/icons.tsx';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
+import Link from '@mui/material/Link';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -94,6 +95,10 @@ export function LoginPage() {
           >
             {isLoading ? 'Ingresando...' : 'Ingresar'}
           </MuiButton>
+
+          <Link component={RouterLink} to="/forgot-password" variant="body2" sx={{ textAlign: 'center' }}>
+            ¿Olvidaste tu contraseña?
+          </Link>
         </Box>
 
         <Typography

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { ensurePlatformModels } from '../bootstrap-multitenant.js';
-import { Tenant, EmailIndex, PlatformAdmin } from '../../tenancy/master-models.js';
+import { Tenant, EmailIndex, PlatformAdmin, PasswordResetToken } from '../../tenancy/master-models.js';
 
 let mongod: MongoMemoryServer;
 
@@ -39,5 +39,15 @@ describe('ensurePlatformModels', () => {
 
     const adminIndexes = (await PlatformAdmin.collection.indexes()) as IndexInfo[];
     expect(adminIndexes.some((i) => i.unique === true && i.key?.email === 1)).toBe(true);
+  });
+
+  it('syncs the reset-token collection with a unique hash and a TTL on expiry', async () => {
+    await ensurePlatformModels();
+
+    const indexes = (await PasswordResetToken.collection.indexes()) as Array<
+      IndexInfo & { expireAfterSeconds?: number }
+    >;
+    expect(indexes.some((i) => i.unique === true && i.key?.tokenHash === 1)).toBe(true);
+    expect(indexes.some((i) => i.key?.expiresAt === 1 && i.expireAfterSeconds === 0)).toBe(true);
   });
 });

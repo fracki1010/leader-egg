@@ -7,12 +7,14 @@ import { env } from '../../config/env.js';
 import { User, type IUser, type UserRole } from './model.js';
 import { DEFAULT_PERMISSIONS_BY_ROLE, normalizePermissions } from './permissions.js';
 import { Route } from '../routes/model.js';
-import type { ChangePasswordInput, LoginInput, RegisterInput, UpdateUserRoleInput } from './schema.js';
+import type { ChangePasswordInput, ForgotPasswordInput, LoginInput, ResetPasswordInput, RegisterInput, UpdateUserRoleInput } from './schema.js';
 import { getBlacklist } from './blacklist.js';
 import { EmailIndex } from '../../tenancy/master-models.js';
 import { getTenantConnection } from '../../tenancy/registry.js';
 import { getTenancy, runWithTenancy } from '../../tenancy/context.js';
 import { getTenantFromCache, refreshTenantCache, type TenantRecord } from '../../tenancy/tenants.js';
+import { consumeResetToken, issueResetToken, revokeResetTokens } from './reset-token.js';
+import { buildResetLink, buildResetMessage, getMailer } from './mailer.js';
 import { removeUserWhatsappLinks } from '../whatsapp/team-phone.js';
 
 interface TokenPayload {
@@ -196,6 +198,79 @@ export const changePassword = async (
   await user.save();
 
   return { token: signToken(user, tenantId) };
+};
+
+const inFlightRecoveries = new Set<Promise<void>>();
+
+/**
+ * Runs a password recovery in the background so the HTTP answer never waits on
+ * it. Failures are logged generically (no token, no address).
+ */
+export const requestPasswordResetInBackground = (input: ForgotPasswordInput): void => {
+  const work: Promise<void> = requestPasswordReset(input)
+    .catch(() => console.error('Password recovery request failed'))
+    .finally(() => inFlightRecoveries.delete(work));
+  inFlightRecoveries.add(work);
+};
+
+/** Waits for every background recovery to finish. Used by tests to avoid races between cases. */
+export const settlePasswordResetRequests = async (): Promise<void> => {
+  await Promise.all([...inFlightRecoveries]);
+};
+
+/**
+ * Starts a password recovery. Does nothing visible for an unknown address: the
+ * caller always answers the same way, so this never reveals whether an account exists.
+ * Platform operators are out of scope (only tenant users are indexed here).
+ */
+export const requestPasswordReset = async (input: ForgotPasswordInput): Promise<void> => {
+  const email = input.email.trim().toLowerCase();
+
+  const index = await EmailIndex.findOne({ email });
+  if (!index) return;
+
+  const tenant = await resolveTenant(String(index.tenantId)).catch(() => null);
+  if (!tenant?.active) return;
+
+  const connection = getTenantConnection(tenant.dbName);
+  const user = await runWithTenancy({ connection, tenantId: tenant.id }, () =>
+    User.findOne({ email }).select('_id')
+  );
+  if (!user) return;
+
+  const { token } = await issueResetToken({ tenantId: index.tenantId, userId: user._id });
+  const link = buildResetLink(token);
+  if (!link) {
+    console.error('Password recovery mail not sent: no public frontend URL configured');
+    return;
+  }
+  // Not awaited: a known address must not answer slower than an unknown one.
+  // The mailer never throws and logs its own failures (without the token).
+  void getMailer().send(buildResetMessage(email, link));
+};
+
+/**
+ * Redeems a reset token: sets the new password and bumps `tokenVersion`, which
+ * ends every session of the account. Unknown, used and expired tokens (and any
+ * account that no longer exists) all fail with the SAME refusal.
+ */
+export const redeemPasswordReset = async (input: ResetPasswordInput): Promise<void> => {
+  const refusal = new AppError('El enlace no es válido o ya venció. Pedí uno nuevo.', 400);
+
+  const account = await consumeResetToken(input.token);
+  if (!account) throw refusal;
+
+  const tenant = await resolveTenant(String(account.tenantId)).catch(() => null);
+  if (!tenant?.active) throw refusal;
+
+  const connection = getTenantConnection(tenant.dbName);
+  const passwordHash = await bcrypt.hash(input.newPassword, 10);
+  const updated = await runWithTenancy({ connection, tenantId: tenant.id }, () =>
+    User.findByIdAndUpdate(account.userId, { passwordHash, $inc: { tokenVersion: 1 } })
+  );
+  if (!updated) throw refusal;
+
+  await revokeResetTokens(account.userId);
 };
 
 export const logout = async (token: string): Promise<void> => {

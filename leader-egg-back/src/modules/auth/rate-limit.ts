@@ -72,6 +72,8 @@ interface LoginLimiterConfig {
   windowMs: number;
   max: number;
   prefix: string;
+  /** Defaults to true (login). Recovery counts every request, since it always answers 200. */
+  skipSuccessfulRequests?: boolean;
 }
 
 /**
@@ -82,7 +84,8 @@ interface LoginLimiterConfig {
 export const createLoginRateLimiter = ({
   windowMs,
   max,
-  prefix
+  prefix,
+  skipSuccessfulRequests = true
 }: LoginLimiterConfig) => {
   return rateLimit({
     windowMs,
@@ -90,7 +93,7 @@ export const createLoginRateLimiter = ({
     // Standard IETF headers instead of the deprecated X-RateLimit-* set.
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skipSuccessfulRequests: true,
+    skipSuccessfulRequests,
     keyGenerator: loginKeyGenerator,
     store: buildStore(prefix),
     handler: (_request, _response, next) => {
@@ -113,6 +116,14 @@ export const platformLoginRateLimiter = createLoginRateLimiter({
   windowMs: env.PLATFORM_LOGIN_RATE_LIMIT_WINDOW_MS,
   max: env.PLATFORM_LOGIN_RATE_LIMIT_MAX,
   prefix: 'rl:platform-login:'
+});
+
+/** Password recovery limiter — `POST /v1/auth/forgot-password`. Counts every request. */
+export const recoveryRateLimiter = createLoginRateLimiter({
+  windowMs: env.RECOVERY_RATE_LIMIT_WINDOW_MS,
+  max: env.RECOVERY_RATE_LIMIT_MAX,
+  prefix: 'rl:recovery:',
+  skipSuccessfulRequests: false
 });
 
 /**
