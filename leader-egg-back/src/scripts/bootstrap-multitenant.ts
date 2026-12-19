@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { platformDbName } from '../tenancy/master.js';
-import { Tenant, EmailIndex, PlatformAdmin, type ITenant } from '../tenancy/master-models.js';
+import { Tenant, EmailIndex, PlatformAdmin, PasswordResetToken, type ITenant } from '../tenancy/master-models.js';
 import { getTenantConnection, registerModels } from '../tenancy/registry.js';
 import { runWithTenancy } from '../tenancy/context.js';
 import { refreshTenantCache } from '../tenancy/tenants.js';
@@ -77,7 +77,7 @@ const hasUniqueIndexOn = (
  * unique indexes are verified explicitly and a clear error is thrown if missing.
  */
 export const ensurePlatformModels = async (): Promise<void> => {
-  for (const model of [Tenant, EmailIndex, PlatformAdmin]) {
+  for (const model of [Tenant, EmailIndex, PlatformAdmin, PasswordResetToken]) {
     await model.syncIndexes();
   }
 

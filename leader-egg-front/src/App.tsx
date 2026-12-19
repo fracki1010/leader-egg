@@ -10,6 +10,8 @@ import { useAuthStore } from './stores/authStore.ts';
 import { useSessionRefresh } from './hooks/useSessionRefresh.ts';
 import { getHomePath, hasPermission } from './lib/permissions.ts';
 import { LoginPage } from './pages/LoginPage.tsx';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { CustomersPage } from './pages/CustomersPage.tsx';
 import { StockPage } from './pages/StockPage.tsx';
@@ -83,6 +85,8 @@ function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Platform admin area — never nested inside the tenant app Layout */}
         <Route path="/platform/login" element={<PlatformLoginPage />} />

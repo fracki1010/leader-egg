@@ -2,23 +2,27 @@ import { Router } from 'express';
 import {
   changePasswordHandler,
   deleteUserHandler,
+  forgotPasswordHandler,
   listDriversHandler,
   listUsersHandler,
   loginHandler,
   logoutHandler,
   meHandler,
   registerHandler,
+  resetPasswordHandler,
   updateUserRoleHandler
 } from './controller.js';
 import { authenticate, authorize, requirePermission } from './middleware.js';
 import { setUserWhatsappPhoneHandler } from '../whatsapp/team-phone-controller.js';
-import { loginRateLimiter } from './rate-limit.js';
+import { loginRateLimiter, recoveryRateLimiter } from './rate-limit.js';
 
 export const authRouter = Router();
 
 // Rate-limited: guards the public login endpoint against brute force. Only the
 // login route is throttled — the rest of the API is untouched.
 authRouter.post('/login', loginRateLimiter, loginHandler);
+authRouter.post('/forgot-password', recoveryRateLimiter, forgotPasswordHandler);
+authRouter.post('/reset-password', resetPasswordHandler);
 authRouter.get('/me', authenticate, meHandler);
 authRouter.post('/logout', authenticate, logoutHandler);
 // Self-service password change — every authenticated tenant role, no role guard.

@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
-import { changePassword, deleteUser, getCurrentUser, listDrivers, listUsers, login, logout, register, updateUserRole } from './service.js';
-import { changePasswordSchema, loginSchema, registerSchema, updateUserRoleSchema } from './schema.js';
+import { changePassword, deleteUser, getCurrentUser, listDrivers, listUsers, login, logout, redeemPasswordReset, register, requestPasswordResetInBackground, updateUserRole } from './service.js';
+import { changePasswordSchema, forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, updateUserRoleSchema } from './schema.js';
 import { whatsappPhonesByUser } from '../whatsapp/team-phone.js';
 import { AppError } from '../../middleware/error-handler.js';
 
@@ -191,6 +191,41 @@ export const updateUserRoleHandler = async (request: Request, response: Response
         createdAt: user.createdAt
       }
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Same answer whether or not the address has an account. */
+const FORGOT_PASSWORD_MESSAGE =
+  'Si el correo está registrado, te enviamos un enlace para recuperar tu contraseña.';
+
+export const forgotPasswordHandler = async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+  try {
+    const parsed = forgotPasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new AppError(parsed.error.issues.map(i => i.message).join('; '), 400);
+    }
+
+    // Answer first: lookup and token work run in the background, so a known
+    // address never answers slower than an unknown one. Failures are logged
+    // without the token or the address.
+    requestPasswordResetInBackground(parsed.data);
+    response.status(200).json({ message: FORGOT_PASSWORD_MESSAGE });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resetPasswordHandler = async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+  try {
+    const parsed = resetPasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new AppError(parsed.error.issues.map(i => i.message).join('; '), 400);
+    }
+
+    await redeemPasswordReset(parsed.data);
+    response.status(200).json({ message: 'Tu contraseña se actualizó. Ya podés ingresar.' });
   } catch (error) {
     next(error);
   }

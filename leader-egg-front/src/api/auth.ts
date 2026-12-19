@@ -33,5 +33,15 @@ export const authApi = {
    */
   changePassword(data: ChangePasswordRequest): Promise<ChangePasswordResponse> {
     return api.post<ChangePasswordResponse>('/v1/auth/change-password', data);
+  },
+
+  /** POST /v1/auth/forgot-password — public; always answers the same way. */
+  forgotPassword(data: { email: string }): Promise<{ message: string }> {
+    return api.post<{ message: string }>('/v1/auth/forgot-password', data);
+  },
+
+  /** POST /v1/auth/reset-password — public; redeems the emailed token. */
+  resetPassword(data: { token: string; newPassword: string }): Promise<{ message: string }> {
+    return api.post<{ message: string }>('/v1/auth/reset-password', data);
   }
 };
